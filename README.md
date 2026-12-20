@@ -1,7 +1,7 @@
 # Split — group expense splitter
 
 A small full-stack app for friends splitting trip costs. Create a group, add members, log expenses
-(split equally, by exact amounts, or by percentages), and see balances plus a "settle up" plan with
+(split equally, by exact amounts, by percentages, or by shares), and see balances plus a "settle up" plan with
 the fewest possible payments. Changes appear live in every open browser.
 
 ## Demo
@@ -11,7 +11,7 @@ Left: phone-sized browser (Ann). Right: a different browser (Bob). Bottom: the s
 ### Create a group and share the link
 ![Creating a group with Ann, Bob and Cat and opening the link in a second browser](demo/gif/demo-expense-splitter-create_a_group_and_share.gif)
 ### Add an expense: split equally
-![$100 split three ways into 33.34, 33.33 and 33.33](demo/gif/demo-expense-splitter-add_expense-split_equally.gif)
+![$100 split three ways into 33.34, 33.33 and 33.33 (screenshot from before the NT$ switch)](demo/gif/demo-expense-splitter-add_expense-split_equally.gif)
 ### Add an expense: split by exact amounts
 ![Exact amounts that must add up to the total](demo/gif/demo-expense-splitter-add_expense-split_by_amount.gif)
 ### Add an expense: split by percentage
@@ -25,7 +25,7 @@ Left: phone-sized browser (Ann). Right: a different browser (Bob). Bottom: the s
 ### Remove a member
 ![Removing a member, blocked while they are in an expense](demo/gif/demo-expense-splitter-delete_member.gif)
 ### Settle up
-![Recording settle-up payments until everyone is square](demo/gif/demo-expense-splitter-settle_the_expenses.gif)
+![Recording settle-up payments until everyone is square (from before the Paid button was removed)](demo/gif/demo-expense-splitter-settle_the_expenses.gif)
 ### Data persistence
 ![Restarting the server keeps all data](demo/gif/demo-data_persistence.gif)
 
@@ -71,11 +71,9 @@ To try a full flow in the browser:
    step 1.
 3. **Groups → `GET /api/groups/{groupId}`** shows balances and the settle-up plan, computed by the
    server.
-4. **Settle up → `POST /api/groups/{groupId}/settlements`**: send one line of `settlements` from
-   step 3. Sending it a second time returns `409`.
-5. To edit or delete, pass the expense's current `version`. A stale version returns `409`.
+4. To edit or delete, pass the expense's current `version`. A stale version returns `409`.
 
-Try bad input too: `"amount": "1.005"` or percentages that don't add up to 100 return `400` with a
+Try bad input too: `"amount": "1.5"` or percentages that don't add up to 100 return `400` with a
 readable message. `GET /api/groups/{groupId}/events` is a Server-Sent Events stream. It is
 documented in the spec, but Swagger UI can't display it; use
 `curl -N http://localhost:3000/api/groups/<id>/events` instead.
@@ -102,15 +100,18 @@ web/src/            React UI
 
 ### Money
 
-- **Integer cents everywhere.** Amounts travel as decimal strings (`"100.00"`) and are parsed with a
-  regex into integer cents; JSON numbers are rejected for money so `0.1 + 0.2` problems cannot enter.
-  Max 2 decimals, must be > 0, capped at $10M so every intermediate product stays exact. `.5` and `5.`
-  are accepted. The API is strict (no `$`, no thousands separators); the UI normalizes what people
-  type on phones first (`$1,234.50` → `1234.50`, `12,5` → `12.5`).
-- **Rounding = largest remainder method.** Each person gets the floor of their exact share; the
-  leftover cents go to the largest fractional remainders, ties broken by member order. Shares always
-  add up to the total exactly. `$100 / 3` → `33.34, 33.33, 33.33`. Percent splits use the same code
-  (`$10.01` at 50/25/25 → `5.01, 2.50, 2.50`).
+- **Whole NT$, stored as integers.** The currency is New Taiwan dollars, which have no decimals.
+  Amounts travel as whole-dollar strings (`"100"`) and are parsed with a regex; JSON numbers are
+  rejected for money. Decimals are rejected, must be > 0, capped at NT$10M so every intermediate
+  product stays exact. Stored and returned values (`amountCents`) keep the x100 minor-unit scale
+  (NT$1 = 100) so databases created before the NT$ switch stay valid, but every new amount is a
+  multiple of 100. The API is strict (no `NT$`, no thousands separators); the UI normalizes what
+  people type on phones first (`NT$1,234` → `1234`).
+- **Rounding = largest remainder method.** Each person gets the floor of their exact share in
+  whole dollars; the leftover dollars go to the largest fractional remainders, ties broken by member
+  order. Shares always add up to the total exactly. `NT$100 / 3` → `34, 33, 33`. Percent splits use
+  the same code (`NT$101` at 50/25/25 → `51, 25, 25`), and so do share splits (weights 1–100, so a
+  couple can count as 2: `NT$101` at 2:1:1 → `51, 25, 25`).
 - **Exact splits must add up to the total, percentages to exactly 100%.** The error says by how
   much it's off. I chose to reject rather than silently adjust, because silently moving money is
   the kind of bug people notice on a shared bill.
@@ -130,19 +131,22 @@ Interactive docs are at **http://localhost:3000/api/docs** (see [API docs (Swagg
 
 | Method | Path | |
 | --- | --- | --- |
-| `POST` | `/api/groups` | `{ name, members: string[] }` |
+| `POST` | `/api/groups` | `{ name, members: (string \| { name, emoji? })[] }` |
 | `GET` | `/api/groups/:id` | members, expenses, balances, settlements (all computed server-side) |
-| `POST` | `/api/groups/:id/members` | `{ name }` |
+| `POST` | `/api/groups/:id/members` | `{ name, emoji? }` (`emoji`: exactly one emoji, the profile picture) |
+| `PATCH` | `/api/groups/:id/members/:memberId` | `{ emoji?, transferMethods? }`: profile picture and/or how to pay this member, up to 8 `{ method, detail }` entries (`bank`, `linepay`, `jkopay`, `taiwanpay`, `easywallet`, `pxpay`, `pipay`, `paypal`, `other`) that replace the old list; `emoji: null` or `[]` clears |
+| `POST` | `/api/groups/:id/pool/entries` | `{ kind: "in" \| "out", amount, note? }`: record whole NT$ going into or out of the shared cash box (公積金); not tied to any member |
+| `DELETE` | `/api/groups/:id/pool/entries/:entryId` | soft-deletes an entry |
 | `DELETE` | `/api/groups/:id/members/:memberId` | archives; 409 if used in an active expense |
-| `POST` | `/api/groups/:id/expenses` | `{ description, amount, paidBy, split }` |
+| `POST` | `/api/groups/:id/expenses` | `{ description, category?, amount, paidBy, split }`: `category` is one of `food snack drink lodging transport ticket shopping gift fun medical other`; the UI picks it with emoji buttons and sends the label as `description` |
 | `PUT` | `/api/groups/:id/expenses/:expenseId` | same body + `version` |
 | `DELETE` | `/api/groups/:id/expenses/:expenseId?version=n` | soft delete |
 | `GET` | `/api/groups/:id/expenses/:expenseId/history` | every revision |
-| `POST` | `/api/groups/:id/settlements` | `{ from, to, amountCents }`: record a settle-up payment; 409 unless it's in the current plan |
 | `GET` | `/api/groups/:id/events` | Server-Sent Events: `change` whenever the group changes |
 
 `split` is one of `{ mode: "equal", memberIds }`, `{ mode: "exact", shares: [{ memberId, amount }] }`,
-`{ mode: "percent", shares: [{ memberId, percent }] }`.
+`{ mode: "percent", shares: [{ memberId, percent }] }`, `{ mode: "shares", shares: [{ memberId, weight }] }`
+(`weight` is a whole number from 1 to 100).
 
 Validation: zod for shape (400 with per-field details), then money rules (400 with a readable
 message), then group membership (payer and every share must be an active member of *this* group;
@@ -153,15 +157,16 @@ the error names the person, e.g. when someone was removed while a form was open)
 
 ```
 groups(id, name, created_at)
-members(id, group_id, name, name_key, archived_at)        unique active name_key per group
-expenses(id, group_id, description, amount_cents, paid_by, split_mode, is_payment,
+members(id, group_id, name, name_key, emoji, transfer_methods, archived_at)      unique active name_key per group
+pool_entries(id, group_id, kind, amount_cents, note, created_at, deleted_at)   shared cash box (公積金)
+expenses(id, group_id, description, category, amount_cents, paid_by, split_mode, is_payment,
          version, created_at, updated_at, deleted_at)
 expense_splits(expense_id, member_id, input_value, amount_cents)
 expense_revisions(expense_id, version, action, snapshot, created_at)   append-only
 ```
 
-- `expense_splits` stores both what the user typed (`input_value`: cents or basis points) and the
-  resolved `amount_cents`. Balances only read resolved cents; the edit form round-trips the input.
+- `expense_splits` stores both what the user typed (`input_value`: cents, basis points, or share
+  weight) and the resolved `amount_cents`. Balances only read resolved cents; the edit form round-trips the input.
 - **Edits keep history consistent:** an edit replaces the splits and appends a revision snapshot in
   one transaction; a delete is a soft delete plus a `delete` revision. Nothing is ever overwritten
   without a trace, and a failed edit leaves the previous splits untouched.
@@ -172,21 +177,34 @@ expense_revisions(expense_id, version, action, snapshot, created_at)   append-on
 - **Member names are unique per group regardless of case or Unicode form** (`Émile` = `émile`).
   SQLite's `NOCASE` only folds ASCII, so the app stores `name_key` (NFKC + lowercase) and indexes
   that. Older databases are migrated in place on startup.
+- **Adding a split mode rebuilds `expenses`** on older databases, because SQLite cannot alter a
+  `CHECK` constraint. Foreign keys are switched off during the rebuild; otherwise dropping the old
+  table would cascade-delete every split and revision.
+- **The shared cash box (公積金) is deliberately outside the ledger.** Groups usually keep it as real
+  cash in a purse, so there is nothing to settle afterwards and nobody to blame for a street-food
+  order that cannot be split fairly. It is just a table of money-in and money-out lines
+  (`pool_entries`) and a running balance, which may go negative. Entries are not attributed to
+  members, never touch balances or settle-up, and are soft-deleted like expenses. At the end the
+  server turns the balance into `pool.refunds`: split equally among active members in whole NT$
+  (leftover dollars to the earliest). Positive = hand back, negative = everyone tops up. The UI shows
+  it inside 結算; it is informational and is not netted into the transfer plan, because the box has no
+  record of who put in what.
 - **At most 50 active members per group**, the same as the split-size limit, so an equal split can
   always include everyone.
-- **"Paid" on a settle-up line** calls `POST /settlements`, which records a normal expense
-  (`is_payment = 1`) where the debtor pays and the creditor owes the full amount. The server checks
-  inside the write transaction that this exact transfer is still in the current plan, so a double
-  tap or two people pressing "Paid" at once records it only once. No separate payments table, so
-  balance math stays a single code path. Editing a payment keeps it marked as a payment.
+- **The app stops at the conclusion.** Settle-up is a read-only plan ("Bob pays Ann NT$33"); people
+  then transfer in their bank or payment app, so there is no "Paid" button and no payments table.
+  Older databases may still hold payments recorded by an earlier version (`is_payment = 1`); they keep
+  counting toward balances, show up in the expense list in italics, and can be edited or deleted.
 
 ### Frontend
 
 - Mobile first. "Add expense" is a large fixed button; the sheet opens with the amount field focused
-  and the numeric keypad (`inputmode="decimal"`), payer pre-selected from "I am" (remembered per
-  device), split defaulting to *everyone equally*. Typical entry: amount, description, tap Save.
-- The settle-up plan is the first thing on the page ("Bob pays Ann $33.33"), then balances in
-  green/red.
+  and the numeric keypad (`inputmode="numeric"`), payer pre-selected from "I am" (remembered per
+  device), split defaulting to *everyone equally*. Typical entry: amount, tap a category button (🍜 餐飲 is preselected), tap Save.
+- 結算 leads with the viewer's own lines ("I am" decides who that is): 💸 who you pay (with their copyable
+  transfer info), 👶 還錢 (who pays you), and 🐓 your share of the cash box leftover, plus a one-line total. Everyone
+  else's lines are folded away. 我的轉帳資訊 is an accordion that stays open until you save something, then folds
+  away; there is no separate list of everyone's info, because it appears in 結算 next to the person you pay. 每人收支總覽 (the old 餘額) is the explanation behind it: net = paid − owed.
 - Live sync: each visible page holds an `EventSource`; on `change` it refetches the group snapshot.
   Hidden tabs close their stream and refetch when they become visible again, because browsers allow
   only ~6 HTTP/1.1 connections per host and background streams would starve the foreground tab.

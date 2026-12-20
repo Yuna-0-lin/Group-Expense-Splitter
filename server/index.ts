@@ -13,7 +13,7 @@ const app = createApp(openDb(dbPath));
 // In production the API also serves the built SPA; in dev Vite serves it and proxies /api.
 if (existsSync(webDist)) {
   app.use(express.static(webDist));
-  app.get(/^(?!\/api\/).*/, (_req, res) => res.sendFile(`${webDist}/index.html`));
+  app.get(/^(?!\/api\/|\/favicon\.ico$).*/, (_req, res) => res.sendFile(`${webDist}/index.html`));
 }
 
 app.listen(port, () => {

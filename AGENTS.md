@@ -43,17 +43,19 @@ web/src/            React UI
 
 ## Invariants (do not break)
 
-- **Money is integer cents.** Requests carry decimal strings (`"10.01"`); never parse money with
-  floats or accept JSON numbers for amounts.
-- **Splits always sum exactly to the total**, using the largest remainder method in `allocate()`.
-  `$100 / 3` must stay `3334, 3333, 3333`.
+- **Money is integers in minor units, in whole NT$.** Currency is NT$ (no decimals). Requests carry
+  whole-dollar strings (`"100"`); stored values keep the x100 scale (`UNIT`), so every new amount is
+  a multiple of 100. Never parse money with floats or accept JSON numbers for amounts.
+- **Splits always sum exactly to the total**, using the largest remainder method (`allocate()` via
+  `allocateWhole()`). `NT$100 / 3` must stay `3400, 3300, 3300`.
 - **The server is authoritative.** Balances and settle-up are computed server-side. The UI may
   reuse `shared/money.ts` only for previews.
 - **Expense writes are transactional and versioned.** Updates and deletes require the current
   `version` (otherwise 409), replace splits, and append to `expense_revisions`. Deletes are soft.
+- **The shared cash box (公積金) is separate from the per-person ledger** (`pool_entries`). It must never affect balances or the transfer plan, and entries are not attributed to members. `pool.refunds` (equal split of the leftover) is computed server-side and is informational.
 - **Members are archived, never hard-deleted.** Names are unique per group by `name_key`.
-- **Settle-up payments go through `POST /settlements`**, which must reject transfers that aren't in
-  the current plan (this prevents double recording).
+- **The app only shows the settle-up plan; it does not record payments.** Transfers happen in the
+  user's bank app. Old `is_payment` rows may still exist in databases and must keep counting toward balances.
 - **Schema changes need a migration** in `server/db.ts`, because existing `data/app.db` files must
   keep working.
 - **API changes must update `server/openapi.ts`** and the API table in `README.md`.
