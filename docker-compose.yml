@@ -1,0 +1,12 @@
+services:
+  app:
+    build: .
+    image: group-expense-splitter
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      - splitter-data:/data
+    restart: unless-stopped
+
+volumes:
+  splitter-data:

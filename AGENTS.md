@@ -7,6 +7,7 @@ Guidance for AI coding agents working in this repo. Human-facing docs live in `R
 Requires Node.js >= 22.13 (built-in `node:sqlite`; no database server, nothing native to compile).
 
 ```bash
+./start.sh                         # Docker: build and start, prints the URL (stop: ./start.sh stop)
 npm install
 npm start                          # build UI + serve UI and API on http://localhost:3000
 DB_PATH=/tmp/scratch.db npm start  # use a throwaway DB; never touch the user's data/app.db

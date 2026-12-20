@@ -4,38 +4,32 @@ A small full-stack app for friends splitting trip costs. Create a group, add mem
 (split equally, by exact amounts, by percentages, or by shares), and see balances plus a "settle up" plan with
 the fewest possible payments. Changes appear live in every open browser.
 
-## Demo
-
-Left: phone-sized browser (Ann). Right: a different browser (Bob). Bottom: the server.
-
-### Create a group and share the link
-![Creating a group with Ann, Bob and Cat and opening the link in a second browser](demo/gif/demo-expense-splitter-create_a_group_and_share.gif)
-### Add an expense: split equally
-![$100 split three ways into 33.34, 33.33 and 33.33 (screenshot from before the NT$ switch)](demo/gif/demo-expense-splitter-add_expense-split_equally.gif)
-### Add an expense: split by exact amounts
-![Exact amounts that must add up to the total](demo/gif/demo-expense-splitter-add_expense-split_by_amount.gif)
-### Add an expense: split by percentage
-![Percentage split with cent rounding](demo/gif/demo-expense-splitter-add_expense-split_percent.gif)
-### Delete an expense
-![Deleting an expense updates balances in both browsers](demo/gif/demo-expense-splitter-delete_expenses.gif)
-### Conflicting edits (optimistic concurrency control)
-![Two browsers edit the same expense; the second save is rejected with a conflict](demo/gif/demo-expense-splitter-optimistic_concurrency_control.gif)
-### Add a member
-![Adding a member after the group was created](demo/gif/demo-expense-splitter-add_new_member.gif)
-### Remove a member
-![Removing a member, blocked while they are in an expense](demo/gif/demo-expense-splitter-delete_member.gif)
-### Settle up
-![Recording settle-up payments until everyone is square (from before the Paid button was removed)](demo/gif/demo-expense-splitter-settle_the_expenses.gif)
-### Data persistence
-![Restarting the server keeps all data](demo/gif/demo-data_persistence.gif)
-
 ## Run it
+
+### With Docker (easiest)
+
+Only [Docker](https://docs.docker.com/get-docker/) is needed; no Node.js, no `npm install`.
+
+```bash
+git clone https://github.com/Yuna-0-lin/Group-Expense-Splitter.git
+cd Group-Expense-Splitter
+./start.sh           # builds the image, starts the app, prints http://localhost:3000
+```
+
+`./start.sh stop` stops it (data is kept), `./start.sh status` shows whether it runs, `./start.sh logs` follows the
+logs, `PORT=8080 ./start.sh` changes the port. Your data is kept in a Docker volume (`splitter-data`) and
+survives stops, restarts and rebuilds. `./start.sh clean` removes everything, including that data and the
+built image; it asks you to type `yes` first (`./start.sh clean -y` skips the question). Run a single container only: live updates are
+held in memory, so several replicas would not see each other's changes. On Windows, run the script from
+WSL. Podman also works: the script falls back to it when Docker is missing.
+
+### Without Docker
 
 Requires **Node.js ≥ 22.13** (uses the built-in `node:sqlite`, so there is nothing native to compile
 and no database server to install).
 
 ```bash
-git clone https://github.com/Jimmy-0/Group-Expense-Splitter.git
+git clone https://github.com/Yuna-0-lin/Group-Expense-Splitter.git
 cd Group-Expense-Splitter
 npm install
 npm start            # builds the UI, serves UI + API on http://localhost:3000

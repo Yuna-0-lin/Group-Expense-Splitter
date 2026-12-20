@@ -1,0 +1,13 @@
+.git
+node_modules
+web/dist
+data
+*.db
+*.db-*
+demo
+diagrams
+docs
+*.md
+Dockerfile
+docker-compose.yml
+.dockerignore
