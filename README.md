@@ -1,5 +1,7 @@
 # Split — group expense splitter
 
+**English** | [繁體中文](README.zh-TW.md)
+
 A small full-stack app for friends splitting trip costs. Create a group, add members, log expenses
 (split equally, by exact amounts, by percentages, or by shares), and see balances plus a "settle up" plan with
 the fewest possible payments. Changes appear live in every open browser.

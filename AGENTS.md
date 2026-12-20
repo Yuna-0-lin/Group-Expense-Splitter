@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for AI coding agents working in this repo. Human-facing docs live in `README.md`.
+Guidance for AI coding agents working in this repo. Human-facing docs live in `README.md`, with a Traditional Chinese translation in `README.zh-TW.md`.
 
 ## Run
 
@@ -59,7 +59,7 @@ web/src/            React UI
   user's bank app. Old `is_payment` rows may still exist in databases and must keep counting toward balances.
 - **Schema changes need a migration** in `server/db.ts`, because existing `data/app.db` files must
   keep working.
-- **API changes must update `server/openapi.ts`** and the API table in `README.md`.
+- **API changes must update `server/openapi.ts`** and the API table in `README.md` and `README.zh-TW.md`.
 
 ## Conventions
 
